@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Knoebels Ride Explorer</title>
+<style>
+  :root{
+    --bg:#0b1020;
+    --card:#0f172a;
+    --accent:#22d3ee;
+    --ink:#e5e7eb;
+    --muted:#94a3b8;
+    --glass: rgba(255,255,255,0.03);
+  }
+  *{box-sizing:border-box;font-family:Inter,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial}
+  body{margin:0;background:linear-gradient(180deg,#071028 0%, #081226 100%);color:var(--ink);min-height:100vh;padding:24px}
+  header{display:flex;gap:16px;align-items:center;margin-bottom:18px;flex-wrap:wrap}
+  h1{margin:0;font-size:20px}
+  p.sub{margin:0;color:var(--muted);font-size:13px}
+  .controls{margin-left:auto;display:flex;gap:8px;align-items:center}
+  input[type="search"]{
+    background:var(--glass);border:1px solid rgba(255,255,255,0.04);padding:8px 12px;border-radius:8px;color:var(--ink);
+    min-width:220px;
+  }
+  select{background:var(--glass);border:1px solid rgba(255,255,255,0.04);padding:8px;border-radius:8px;color:var(--ink)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-top:18px}
+  .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.02));padding:14px;border-radius:12px;border:1px solid rgba(255,255,255,0.03);cursor:pointer;transition:transform .12s}
+  .card:hover{transform:translateY(-6px)}
+  .rtitle{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .rtitle h3{margin:0;font-size:16px}
+  .meta{margin-top:8px;color:var(--muted);font-size:13px;display:flex;gap:8px;flex-wrap:wrap}
+  .tag{background:rgba(255,255,255,0.03);padding:4px 8px;border-radius:99px;font-size:12px}
+  footer{margin-top:18px;color:var(--muted);font-size:13px;text-align:center}
+  /* Modal */
+  .modal-wrap{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:20px;z-index:60}
+  .modal-wrap.show{display:flex;background:linear-gradient(180deg, rgba(2,6,23,0.6), rgba(2,6,23,0.9))}
+  .modal{width:960px;max-width:98%;background:linear-gradient(180deg,#071026,#0b1322);border-radius:12px;padding:20px;border:1px solid rgba(255,255,255,0.04)}
+  .modal .head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+  .modal h2{margin:0}
+  .close{background:#111827;color:var(--ink);border:0;padding:8px 12px;border-radius:8px;cursor:pointer}
+  dl{display:grid;grid-template-columns:140px 1fr;gap:8px 14px;margin-top:12px}
+  dt{color:var(--muted);font-size:13px}
+  dd{margin:0;font-weight:600}
+  .rating{display:inline-block;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,0.03);margin-right:8px}
+  .small-note{color:var(--muted);font-size:13px;margin-top:8px}
+  @media(max-width:520px){
+    dl{grid-template-columns:120px 1fr}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Knobels Ride Explorer</h1>
+    <p class="sub">Top 12 rides. Click a card for full details.</p>
+  </div>
+
+  <div class="controls">
+    <select id="sort">
+      <option value="vewerty">Sort: Vewerty Ploik rating</option>
+      <option value="intensity">Sort: Intensity</option>
+      <option value="name">Sort: Name</option>
+    </select>
+    <input id="search" type="search" placeholder="Search rides..." />
+  </div>
+</header>
+
+<main>
+  <div class="grid" id="grid"></div>
+
+  <div class="modal-wrap" id="modalWrap">
+    <div class="modal" id="modal">
+      <div class="head">
+        <div>
+          <h2 id="mTitle">Ride</h2>
+          <div class="small-note" id="mSubtitle">Type</div>
+        </div>
+        <div style="text-align:right">
+          <div style="margin-bottom:8px">
+            <span class="rating" id="mIntensity">Intensity: —</span>
+            <span class="rating" id="mVewerty">Vewerty Ploik: —</span>
+          </div>
+          <button class="cloe" id="closeBtn">Close</button>
+        </div>
+      </div>
+
+      <dl>
+        <dt>Ride time</dt><dd id="mDuration">—</dd>
+        <dt>Ticket price</dt><dd id="mPrice">—</dd>
+        <dt>Height requirement</dt><dd id="mHeight">—</dd>
+        <dt></dt><dd id="mSpeed">—</dd>
+      </dl>
+    </div>
+  </div>
+
+  <footer>Knoebels Ride Explorer • 12 attractions</footer>
+</main>
+
+<script>
+const rides = [
+  {name:"Phoenix", type:"Wooden coaster", duration:"~1:55", price:"$5", height:"42\"", intensity:9, vewerty:9.8},
+  {name:"Twister", type:"Wooden coaster", duration:"~2:10", price:"$5", height:"42\"", intensity:9, vewerty:10.0},
+  {name:"Flying Turns", type:"Wooden coaster", duration:"~1:30", price:"$4.00", height:"48\"", intensity:7, vewerty:8.8},
+  {name:"Impulse", type:"Steel coaster", duration:"~1:20", price:"$5", height:"48\"", intensity:10, vewerty:8.5},
+  {name:"Black Diamond", type:"Dark ride / coaster", duration:"~3:50", price:"$4.50", height:"35\"", intensity:7, vewerty:7.9},
+  {name:"Grand Carousel", type:"Carousel", duration:"~3:30", price:"$3.00", height:"All", intensity:2, vewerty:6.5},
+  {name:"Haunted Mansion", type:"Dark ride", duration:"~3:00", price:"$3.50", height:"All", intensity:8, vewerty:7.2},
+  {name:"Giant Wheel", type:"Ferris wheel", duration:"~4:00", price:"$4.00", height:"All", intensity:4, vewerty:7.8},
+  {name:"Giant Flume", type:"Water ride", duration:"~4:45", price:"$4.00", height:"36\"", intensity:5, vewerty:9.0},
+  {name:"Galleon", type:"Flat ride", duration:"~2:20", price:"$3.50", height:"45\"", intensity:6, vewerty:7.9},
+  {name:"Merry Mixer", type:"Spinning ride", duration:"~2:00", price:"$3.00", height:"48\"", intensity:7, vewerty:7.7},
+  {name:"Kozmo's Kurves", type:"Steel Kiddie Coaster ", duration:"~2:00", price:"$3.50", height:"36\"", intensity:6.5, vewerty:7.6},
+];
+
+const grid = document.getElementById('grid');
+const search = document.getElementById('search');
+const sortSel = document.getElementById('sort');
+const modalWrap = document.getElementById('modalWrap');
+const closeBtn = document.getElementById('closeBtn');
+
+function render(list){
+  grid.innerHTML = '';
+  list.forEach((r,i)=>{
+    const el=document.createElement('button');
+    el.className='card';el.dataset.index=i;
+    el.innerHTML=`
+      <div class="rtitle">
+        <h3>${r.name}</h3>
+        <div class="tag">${r.type}</div>
+      </div>
+      <div class="meta">
+        <div class="tag">Vewerty Ploik Rating: ${r.vewerty}</div>
+        <div class="tag">Intensity ${r.intensity}</div>
+        <div style="flex:1"></div>
+        <div style="color:var(--muted);font-size:13px">${r.duration}</div>
+      </div>`;
+    el.onclick=()=>openDetail(r);
+    grid.appendChild(el);
+  });
+}
+
+function openDetail(r){
+  document.getElementById('mTitle').textContent=r.name;
+  document.getElementById('mSubtitle').textContent=r.type;
+  document.getElementById('mIntensity').textContent=`Intensity: ${r.intensity}`;
+  document.getElementById('mVewerty').textContent=`Vewerty Ploik Rating: ${r.vewerty}`;
+  document.getElementById('mDuration').textContent=r.duration;
+  document.getElementById('mPrice').textContent=r.price;
+  document.getElementById('mHeight').textContent=r.height;
+  document.getElementById('mSpeed').textContent=r.speed||'';
+  modalWrap.classList.add('show');
+}
+
+closeBtn.onclick=()=>modalWrap.classList.remove('show');
+modalWrap.addEventListener('click',(e)=>{if(e.target===modalWrap)closeBtn.click();});
+
+search.addEventListener('input',()=>renderFiltered());
+sortSel.addEventListener('change',()=>renderFiltered());
+
+function renderFiltered(){
+  const q=search.value.trim().toLowerCase();
+  let list=rides.filter(r=>r.name.toLowerCase().includes(q)||r.type.toLowerCase().includes(q));
+  const mode=sortSel.value;
+  if(mode==='vewerty'){list.sort((a,b)=>b.vewerty-a.vewerty);}
+  else if(mode==='intensity'){list.sort((a,b)=>b.intensity-a.intensity);}
+  else{list.sort((a,b)=>a.name.localeCompare(b.name));}
+  render(list);
+}
+
+renderFiltered();
+</script>
+</body>
+</html>
